@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hasValidBasicCredentials } from '../src/app.js';
+import { hasValidBasicCredentials } from '../src/http/basic-auth.js';
 
 function basic(username, password) {
-  return `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`;
+  return `Basic ${btoa(`${username}:${password}`)}`;
 }
 
 test('optional basic authentication is disabled without complete credentials', () => {

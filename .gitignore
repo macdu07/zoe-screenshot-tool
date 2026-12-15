@@ -24,3 +24,8 @@ npm-debug.log*
 # Editor
 .vscode/
 .idea/
+
+# Wrangler local state and secrets
+.wrangler/
+.dev.vars
+.dev.vars.*

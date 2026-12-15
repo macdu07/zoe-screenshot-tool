@@ -1,0 +1,52 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zoe-screenshot",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "upload_source_maps": true,
+
+  // The Worker runs before every asset so Basic auth and the owner cookie also cover the app shell.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "single-page-application"
+  },
+
+  // Browser Run (Puppeteer). Set "remote": true to use Cloudflare's browsers during `wrangler dev`.
+  "browser": { "binding": "BROWSER" },
+
+  "r2_buckets": [
+    { "binding": "SCREENSHOTS", "bucket_name": "zoe-screenshots" }
+  ],
+
+  // Run `wrangler d1 create zoe-screenshot` once and paste the returned database_id here.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "zoe-screenshot",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Captures per client IP; period must be 10 or 60 seconds.
+  "ratelimits": [
+    { "name": "CAPTURE_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }
+  ],
+
+  // Non-secret settings. Secrets (CLIENT_ID_SECRET, APP_USERNAME, APP_PASSWORD) go in `.dev.vars` locally
+  // and `wrangler secret put` in production.
+  "vars": {
+    "HISTORY_LIMIT": "30",
+    "MAX_OUTPUT_PIXELS": "50000000",
+    "MAX_PAGE_HEIGHT": "30000",
+    "MAX_SCREENSHOT_BYTES": "20971520",
+    "NAVIGATION_TIMEOUT_MS": "30000",
+    "BROWSER_KEEP_ALIVE_MS": "60000",
+    "CORS_ORIGIN": "",
+    "ALLOW_PRIVATE_NETWORK": "false"
+  }
+}

@@ -1,26 +1,24 @@
-import crypto from 'node:crypto';
-
-function intEnv(name, fallback, min = 1) {
-  const value = Number.parseInt(process.env[name], 10);
-  return Number.isFinite(value) && value >= min ? value : fallback;
+function intVar(value, fallback, min = 1) {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed >= min ? parsed : fallback;
 }
 
-export const config = Object.freeze({
-  port: intEnv('PORT', 3000),
-  captureConcurrency: intEnv('CAPTURE_CONCURRENCY', 2),
-  captureQueueLimit: intEnv('CAPTURE_QUEUE_LIMIT', 20),
-  maxOutputPixels: intEnv('MAX_OUTPUT_PIXELS', 100_000_000),
-  maxPageHeight: intEnv('MAX_PAGE_HEIGHT', 30_000),
-  maxScreenshotBytes: intEnv('MAX_SCREENSHOT_BYTES', 50 * 1024 * 1024),
-  navigationTimeoutMs: intEnv('NAVIGATION_TIMEOUT_MS', 30_000),
-  historyLimit: intEnv('HISTORY_LIMIT', 30),
-  captureRateLimit: intEnv('CAPTURE_RATE_LIMIT', 30),
-  captureRateWindowMs: intEnv('CAPTURE_RATE_WINDOW_MS', 60_000),
-  corsOrigin: process.env.CORS_ORIGIN || '',
-  trustProxyHops: intEnv('TRUST_PROXY_HOPS', 1),
-  appUsername: process.env.APP_USERNAME || '',
-  appPassword: process.env.APP_PASSWORD || '',
-  clientIdSecret: process.env.CLIENT_ID_SECRET || crypto.randomBytes(32).toString('hex'),
-  allowPrivateNetwork: process.env.ALLOW_PRIVATE_NETWORK === 'true',
-  exposeTestStatic: process.env.EXPOSE_TEST_STATIC === 'true'
-});
+/**
+ * Reads runtime configuration from Worker bindings (vars and secrets).
+ * Defaults are sized for Workers memory and the 32 MiB CDP message cap.
+ */
+export function readConfig(env = {}) {
+  return Object.freeze({
+    maxOutputPixels: intVar(env.MAX_OUTPUT_PIXELS, 50_000_000),
+    maxPageHeight: intVar(env.MAX_PAGE_HEIGHT, 30_000),
+    maxScreenshotBytes: intVar(env.MAX_SCREENSHOT_BYTES, 20 * 1024 * 1024),
+    navigationTimeoutMs: intVar(env.NAVIGATION_TIMEOUT_MS, 30_000),
+    historyLimit: intVar(env.HISTORY_LIMIT, 30),
+    browserKeepAliveMs: intVar(env.BROWSER_KEEP_ALIVE_MS, 60_000),
+    corsOrigin: env.CORS_ORIGIN || '',
+    appUsername: env.APP_USERNAME || '',
+    appPassword: env.APP_PASSWORD || '',
+    clientIdSecret: env.CLIENT_ID_SECRET || '',
+    allowPrivateNetwork: String(env.ALLOW_PRIVATE_NETWORK) === 'true'
+  });
+}
