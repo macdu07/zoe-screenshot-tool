@@ -74,7 +74,7 @@ test('gives up with the capacity error after the retry budget', async () => {
   };
   const provider = cloudflareBrowserProvider({ binding: 'BROWSER', keepAliveMs: 60_000, puppeteer: api, sleep: async () => {} });
   await assert.rejects(provider.open(), /429/);
-  assert.equal(launches, 3);
+  assert.equal(launches, 4);
 });
 
 test('does not retry launch errors unrelated to capacity', async () => {

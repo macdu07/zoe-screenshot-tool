@@ -1,6 +1,6 @@
 import puppeteerWorkers from '@cloudflare/puppeteer';
 
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 4;
 
 export function isCapacityError(error) {
   return /\b429\b|too many|limit exceeded/i.test(error?.message || '');
@@ -17,7 +17,7 @@ export function cloudflareBrowserProvider({
   binding,
   keepAliveMs,
   puppeteer = puppeteerWorkers,
-  retryDelayMs = 1500,
+  retryDelayMs = 2000,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 }) {
   async function reuseIdleSession() {
