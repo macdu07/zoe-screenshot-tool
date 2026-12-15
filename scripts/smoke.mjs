@@ -11,11 +11,26 @@ const headers = {};
 if (process.env.SMOKE_AUTH) headers.Authorization = `Basic ${Buffer.from(process.env.SMOKE_AUTH).toString('base64')}`;
 
 let cookie = '';
+/** Sends a request and always reads the whole body, so no connection is left open. */
 async function request(path, init = {}) {
   const response = await fetch(`${BASE_URL}${path}`, { ...init, headers: { ...headers, ...(cookie && { Cookie: cookie }), ...init.headers } });
   const setCookie = response.headers.get('set-cookie');
   if (setCookie) cookie = setCookie.split(';')[0];
-  return response;
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const text = () => new TextDecoder().decode(bytes);
+  return {
+    ok: response.ok,
+    status: response.status,
+    contentType: response.headers.get('content-type') || '',
+    bytes,
+    text,
+    json: () => { try { return JSON.parse(text()); } catch { return {}; } }
+  };
+}
+
+function describeFailure(response) {
+  const body = response.json();
+  return `HTTP ${response.status}${body.code ? ` ${body.code}` : ''}${body.error ? `: ${body.error}` : ''}`;
 }
 
 function check(condition, message) {
@@ -34,21 +49,24 @@ async function main() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: TARGET_URL, width: 1280, height: 800, format, quality: 85, scale: 1, fullPage: true })
     });
-    const body = await response.json();
-    check(response.ok && body.success, `POST /api/screenshot (${format}) → ${body.data?.effectiveWidth}x${body.data?.effectiveHeight}, ${body.data?.sizeFormatted}, ${body.data?.durationMs} ms`);
+    const body = response.json();
+    if (!response.ok || !body.success) throw new Error(`POST /api/screenshot (${format}) failed: ${describeFailure(response)}`);
+    check(true, `POST /api/screenshot (${format}) → ${body.data.effectiveWidth}x${body.data.effectiveHeight}, ${body.data.sizeFormatted}, ${body.data.durationMs} ms`);
     const view = await request(body.data.viewUrl);
-    check(view.ok && view.headers.get('content-type').startsWith('image/'), `GET ${body.data.viewUrl}`);
+    check(view.ok && view.contentType.startsWith('image/') && view.bytes.length > 0, `GET ${body.data.viewUrl}`);
     check((await request(`/api/history/${body.data.id}`, { method: 'DELETE' })).ok, `DELETE /api/history/${body.data.id}`);
   }
 
   const direct = await request(`/api/screenshot/direct?url=${encodeURIComponent(TARGET_URL)}&scale=1&fullPage=false`);
-  check(direct.ok && direct.headers.get('content-type') === 'image/png', 'GET /api/screenshot/direct');
+  if (!direct.ok) throw new Error(`GET /api/screenshot/direct failed: HTTP ${direct.status} ${direct.text().slice(0, 200)}`);
+  check(direct.contentType === 'image/png' && direct.bytes.length > 0, 'GET /api/screenshot/direct');
   const blocked = await request('/api/screenshot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: 'http://169.254.169.254/' }) });
   check(blocked.status === 403, 'Private targets are refused');
   console.log('\n🎉 Smoke test passed');
 }
 
-main().catch((error) => {
+// Exit explicitly: a lingering keep-alive connection must not keep the process running.
+main().then(() => process.exit(0), (error) => {
   console.error(`❌ ${error.message}`);
   process.exit(1);
 });
