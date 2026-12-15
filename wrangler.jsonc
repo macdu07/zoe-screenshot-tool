@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "zoe-screenshot",
+  "name": "zoe-screenshot-tool",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-15",
   "compatibility_flags": ["nodejs_compat"],
@@ -22,12 +22,12 @@
     { "binding": "SCREENSHOTS", "bucket_name": "zoe-screenshots" }
   ],
 
-  // Run `wrangler d1 create zoe-screenshot` once and paste the returned database_id here.
+  // D1 database created in the Cloudflare account; apply new migrations with `npm run db:migrate:remote`.
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "zoe-screenshot",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "b20ecd40-209e-4967-89b0-5236982d7918",
       "migrations_dir": "migrations"
     }
   ],

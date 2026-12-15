@@ -158,6 +158,10 @@ Each smoke run performs real captures and consumes Browser Run time.
 
 ## Deploy to Cloudflare
 
+Production deploys run automatically with **Workers Builds** on every push to `main` (deploy command `npx wrangler deploy`). The Worker is `zoe-screenshot-tool`; the D1 database `zoe-screenshot`, the R2 bucket `zoe-screenshots` and the `CLIENT_ID_SECRET` secret already exist. Database migrations are not applied by the build: run `npm run db:migrate:remote` before pushing a change that adds one. The project uses npm only (`package-lock.json`); do not add pnpm or yarn lockfiles, because Workers Builds picks the package manager from them.
+
+To set up the project in another Cloudflare account:
+
 1. Log in: `npx wrangler login`.
 2. Create the D1 database and paste the returned `database_id` into `wrangler.jsonc`:
    ```bash
