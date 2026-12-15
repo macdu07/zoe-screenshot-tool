@@ -15,9 +15,10 @@ function corsOptions(corsOrigin) {
 }
 
 /**
- * Builds the Worker HTTP application. `registerApi` adds feature routes under `/api`; `registerOperational` adds unauthenticated probes.
+ * Builds the Worker HTTP application. `registerOperational` adds unauthenticated probes,
+ * `registerProtected` adds authenticated non-API routes and `registerApi` adds routes under `/api`.
  */
-export function createApp({ registerApi = () => {}, registerOperational = () => {} } = {}) {
+export function createApp({ registerApi = () => {}, registerOperational = () => {}, registerProtected = () => {} } = {}) {
   const app = new Hono();
 
   app.use('*', async (c, next) => {
@@ -46,6 +47,8 @@ export function createApp({ registerApi = () => {}, registerOperational = () => 
       c.res.headers.append('Set-Cookie', ownerCookieHeader(owner.token, { secure: new URL(c.req.url).protocol === 'https:' }));
     }
   });
+
+  registerProtected(app);
 
   const api = new Hono();
   api.use('*', async (c, next) => {
