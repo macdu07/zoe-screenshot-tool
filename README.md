@@ -38,13 +38,11 @@ npm install
 ```
 
 ### 2. Configure local secrets
-Create a `.dev.vars` file (ignored by git):
+Copy the example file and set a long random `CLIENT_ID_SECRET` (`.dev.vars` is ignored by git):
 ```bash
-CLIENT_ID_SECRET=replace-with-a-long-random-value
-# Optional HTTP Basic authentication (enabled only when both are set)
-# APP_USERNAME=admin
-# APP_PASSWORD=a-long-random-password
+cp .dev.vars.example .dev.vars
 ```
+Optional `APP_USERNAME`/`APP_PASSWORD` enable HTTP Basic authentication when both are set.
 
 ### 3. Create the local database and start the Worker
 ```bash

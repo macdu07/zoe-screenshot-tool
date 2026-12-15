@@ -1,0 +1,14 @@
+# Local secrets for `wrangler dev`: copy to .dev.vars (ignored by git) and never commit real values.
+# Production secrets: npx wrangler secret put <NAME>
+
+# Required: signs the anonymous owner cookie. Use a long random value.
+CLIENT_ID_SECRET=replace-with-a-long-random-value
+
+# Optional HTTP Basic authentication (enabled only when both are set).
+# APP_USERNAME=admin
+# APP_PASSWORD=replace-with-a-long-random-password
+
+# Optional overrides of the non-secret vars in wrangler.jsonc.
+# CORS_ORIGIN=
+# HISTORY_LIMIT=30
+# ALLOW_PRIVATE_NETWORK=false
