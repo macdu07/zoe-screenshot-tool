@@ -1,6 +1,6 @@
 # Zoe Screenshot
 
-A high-performance, pixel-perfect website screenshot tool and API. Built with **Node.js**, **Express**, and **Puppeteer**.
+A high-performance, pixel-perfect website screenshot tool and API. Runs on **Cloudflare Workers** with **Hono**, **Browser Run** (Puppeteer), **R2**, and **D1**.
 
 ![App Preview](public/preview.png)
 
@@ -30,23 +30,28 @@ A high-performance, pixel-perfect website screenshot tool and API. Built with **
 
 ## Quick Start
 
-### 1. Install Dependencies
-Requires Node.js 22.12 or later (Puppeteer 26). The Docker image uses Node.js 24 LTS.
+Requires Node.js 22.19 or later (Wrangler 4) and Google Chrome installed locally: `wrangler dev` runs Browser Run against a local Chrome.
 
+### 1. Install dependencies
 ```bash
 npm install
 ```
 
-### 2. Start the Server
+### 2. Configure local secrets
+Create a `.dev.vars` file (ignored by git):
 ```bash
-npm start
+CLIENT_ID_SECRET=replace-with-a-long-random-value
+# Optional HTTP Basic authentication (enabled only when both are set)
+# APP_USERNAME=admin
+# APP_PASSWORD=a-long-random-password
 ```
-The application will be live at `http://localhost:3000`.
 
-For auto-reloading during development:
+### 3. Create the local database and start the Worker
 ```bash
+npm run db:migrate:local
 npm run dev
 ```
+The application will be live at `http://localhost:8787`.
 
 ---
 
@@ -105,7 +110,7 @@ npm run dev
 Embed screenshots directly into `<img>` tags or download instantly:
 
 ```html
-<img src="http://localhost:3000/api/screenshot/direct?url=https://github.com&format=webp&scale=2&fullPage=true" alt="GitHub Screenshot" />
+<img src="http://localhost:8787/api/screenshot/direct?url=https://github.com&format=webp&scale=2&fullPage=true" alt="GitHub Screenshot" />
 ```
 
 #### Query Parameters:
@@ -127,49 +132,94 @@ Embed screenshots directly into `<img>` tags or download instantly:
 
 ### 3. Recent History
 `GET /api/history` - Returns list of recent captures.  
-`DELETE /api/history/:id` - Deletes a capture from history and disk.
+`DELETE /api/history` - Deletes all captures of the current browser.  
+`DELETE /api/history/:id` - Deletes a capture and its image.  
+`GET /api/download/:filename` - Downloads a stored screenshot as an attachment.
+
+Capture endpoints are rate limited per client IP and return `429 RATE_LIMITED` when exceeded.
 
 ---
 
 ## Testing
 
-Run test suite:
 ```bash
 npm test
 ```
-Or test all formats:
-```bash
-node test/test-formats.js
-```
+The suite is deterministic: it uses local D1/R2 bindings from `wrangler` (`getPlatformProxy`) and a fake browser, so it needs no Internet access, Chrome, or Cloudflare account.
 
-The default test suite is deterministic and does not require Internet access or launch Chromium.
+End-to-end smoke test against a running Worker (local or deployed):
+```bash
+BASE_URL=http://localhost:8787 npm run smoke
+# Deployed with Basic auth: BASE_URL=https://zoe.example.com SMOKE_AUTH=user:password npm run smoke
+```
+Each smoke run performs real captures and consumes Browser Run time.
 
 ---
 
-## Production configuration
+## Deploy to Cloudflare
 
-The service blocks local files, localhost, private/reserved IP ranges, and URLs containing credentials by default. It also limits concurrent captures, queued work, output dimensions, file size, and requests per client.
+1. Log in: `npx wrangler login`.
+2. Create the D1 database and paste the returned `database_id` into `wrangler.jsonc`:
+   ```bash
+   npx wrangler d1 create zoe-screenshot
+   ```
+3. Create the R2 bucket:
+   ```bash
+   npx wrangler r2 bucket create zoe-screenshots
+   ```
+4. Apply the database migrations: `npm run db:migrate:remote`.
+5. Set the secrets:
+   ```bash
+   npx wrangler secret put CLIENT_ID_SECRET
+   npx wrangler secret put APP_USERNAME   # optional
+   npx wrangler secret put APP_PASSWORD   # optional
+   ```
+6. Deploy: `npm run deploy`. Add a custom domain in the Cloudflare dashboard if needed.
+
+### Browser Run plan limits
+
+| | Workers Free | Workers Paid |
+| :--- | :--- | :--- |
+| Browser time | 10 minutes per day | Usage-based (see [Browser Run pricing](https://developers.cloudflare.com/browser-run/pricing/)) |
+| Concurrent browsers | 3 | 120 |
+| New browsers | 1 every 20 seconds | 1 per second |
+
+The Worker reuses idle browser sessions (kept alive for `BROWSER_KEEP_ALIVE_MS`) to stay within the new-browser rate. When Browser Run has no capacity, captures return `503 QUEUE_FULL`. On the Free plan, large full-page captures can also exceed the Worker CPU limit; the Paid plan is recommended for production use.
+
+---
+
+## Configuration
+
+Non-secret variables live in `wrangler.jsonc` under `vars`; secrets are set with `wrangler secret put` (or `.dev.vars` locally).
 
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
-| `CAPTURE_CONCURRENCY` | `2` | Maximum simultaneous browser captures |
-| `CAPTURE_QUEUE_LIMIT` | `20` | Maximum waiting capture requests |
-| `CAPTURE_RATE_LIMIT` | `30` | Captures allowed per client per window |
-| `CAPTURE_RATE_WINDOW_MS` | `60000` | Rate-limit window in milliseconds |
-| `MAX_OUTPUT_PIXELS` | `100000000` | Maximum final rendered pixel count |
+| `CLIENT_ID_SECRET` | **required secret** | Signs anonymous browser identities; requests fail with `500 MISCONFIGURED` when missing |
+| `APP_USERNAME` / `APP_PASSWORD` | empty | Optional HTTP Basic authentication; activates when both are set |
+| `CORS_ORIGIN` | empty | Comma-separated allowed cross-origin callers for `/api`; empty disables CORS |
+| `HISTORY_LIMIT` | `30` | Captures kept per anonymous owner; older images are deleted |
+| `MAX_OUTPUT_PIXELS` | `50000000` | Maximum final rendered pixel count |
 | `MAX_PAGE_HEIGHT` | `30000` | Maximum document height in CSS pixels |
-| `MAX_SCREENSHOT_BYTES` | `52428800` | Maximum generated image size |
+| `MAX_SCREENSHOT_BYTES` | `20971520` | Maximum generated image size (fits Worker memory and the browser protocol message cap) |
 | `NAVIGATION_TIMEOUT_MS` | `30000` | Remote navigation timeout |
-| `HISTORY_LIMIT` | `30` | Persisted capture records and files |
-| `CORS_ORIGIN` | empty | Comma-separated allowed cross-origin callers; empty disables CORS |
-| `TRUST_PROXY_HOPS` | `1` | Number of trusted reverse-proxy hops in production |
-| `APP_USERNAME` | empty | Optional HTTP Basic username; authentication activates when both credentials exist |
-| `APP_PASSWORD` | empty | Optional HTTP Basic password; use a long random secret |
-| `CLIENT_ID_SECRET` | random per process | Signs anonymous browser identities; set a stable random value in production |
+| `BROWSER_KEEP_ALIVE_MS` | `60000` | Idle lifetime of reused Browser Run sessions (Browser Run allows up to 1200000, 20 minutes) |
 | `ALLOW_PRIVATE_NETWORK` | `false` | Allows private network targets; intended only for trusted local development |
-| `EXPOSE_TEST_STATIC` | `false` | Exposes `/test-static`; intended only for local development |
 
-The direct streaming endpoint does not persist generated images. Chromium and the HTTP server also shut down cleanly on `SIGINT` and `SIGTERM`.
+Captures are rate limited to 30 requests per minute per client IP (`CF-Connecting-IP`) with the `CAPTURE_RATE_LIMITER` binding; adjust `ratelimits` in `wrangler.jsonc`.
+
+### Bindings
+
+| Binding | Type | Purpose |
+| :--- | :--- | :--- |
+| `ASSETS` | Static assets (`public/`) | App shell; the Worker runs first so authentication and the owner cookie cover every page |
+| `BROWSER` | Browser Run | Headless Chrome for captures |
+| `SCREENSHOTS` | R2 bucket | Screenshot images (`screenshots/<filename>`) |
+| `DB` | D1 database | Per-owner capture history (`migrations/`) |
+| `CAPTURE_RATE_LIMITER` | Rate limiting | Per-IP capture limit |
+
+### Security
+
+The service blocks non-HTTP schemes, URLs with credentials, `localhost`, and private/reserved IP ranges. Target hostnames are resolved with DNS over HTTPS and refused if any address is private; resolution failures are refused. Requests made by the page itself are checked without DNS (scheme, blocked hostnames, literal private IPs). `/health` and `/ready` stay outside Basic authentication; `/ready` checks D1 and R2 and never starts a browser.
 
 ### PWA behavior
 
@@ -177,27 +227,14 @@ The interface can be installed from the in-app **Install app** button when the b
 
 Capture history is isolated per anonymous browser using a signed, HTTP-only cookie. No account is required: visitors can only list or delete their own captures, while individual random screenshot URLs remain shareable. Set a stable `CLIENT_ID_SECRET` in production so ownership survives redeployments.
 
-### Dokploy
-
-The included `docker-compose.yml` is prepared for Dokploy:
-
-1. Create a **Docker Compose** service and select this repository.
-2. Use `./docker-compose.yml` as the Compose path.
-3. Add a domain in Dokploy and route it to service `zoe-screenshot`, port `3000`.
-4. Configure the variables from `.env.example` in Dokploy's Environment tab. Set at least `APP_USERNAME`, `APP_PASSWORD`, and `CORS_ORIGIN` for the final HTTPS domain.
-5. Keep a single replica while history uses the local JSON repository.
-6. Enable backups for the named volume `zoe_storage`.
-
-The service exposes port 3000 only to the container network; Traefik handles public HTTP/HTTPS traffic. `/health` is a lightweight liveness route, while `/ready` verifies that Chromium launches and storage is writable. Both routes intentionally remain outside optional Basic authentication so Dokploy can monitor the service.
-
-For automatic rollback or zero-downtime settings, use `/ready` as the health route. Do not scale beyond one replica until screenshots and history are migrated to shared object storage and a database.
 
 ---
 
 ## Tech Stack
 
-- **Runtime**: Node.js
-- **Framework**: Express.js
-- **Headless Engine**: Puppeteer with Google Chrome / Chromium
-- **Frontend**: Vanilla HTML5, Modern CSS Design System, ES Modules JavaScript
+- **Runtime**: Cloudflare Workers (`nodejs_compat`)
+- **Framework**: Hono
+- **Headless engine**: Cloudflare Browser Run with `@cloudflare/puppeteer`
+- **Storage**: R2 (images) and D1 (history)
+- **Frontend**: Vanilla HTML5, Modern CSS Design System, ES Modules JavaScript, served as Workers static assets
 - **Fonts & Icons**: Google Fonts (Outfit, Plus Jakarta Sans, JetBrains Mono), Phosphor Icons

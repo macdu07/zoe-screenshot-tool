@@ -1,19 +1,22 @@
 {
   "name": "zoe-screenshot-tool",
   "version": "1.0.0",
-  "description": "Full page high-resolution website screenshot tool (JPG, PNG, WEBP)",
-  "main": "server.js",
+  "description": "Full page high-resolution website screenshot tool (JPG, PNG, WEBP) on Cloudflare Workers",
   "type": "module",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
-    "test": "node --test test/*.test.js"
+    "start": "wrangler dev",
+    "dev": "wrangler dev",
+    "test": "node --test test/*.test.js",
+    "deploy": "wrangler deploy",
+    "smoke": "node scripts/smoke.mjs",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote"
   },
   "keywords": [
     "screenshot",
+    "cloudflare-workers",
+    "browser-run",
     "puppeteer",
-    "fullpage",
-    "high-resolution",
     "retina",
     "webp",
     "png",
@@ -22,7 +25,7 @@
   "author": "",
   "license": "MIT",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.19.0"
   },
   "dependencies": {
     "@cloudflare/puppeteer": "^2.0.1",
