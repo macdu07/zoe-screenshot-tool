@@ -72,3 +72,12 @@ test('fails closed when CLIENT_ID_SECRET is missing', async () => {
   assert.equal(response.status, 500);
   assert.deepEqual(await response.json(), { success: false, code: 'MISCONFIGURED', error: 'Server is not configured' });
 });
+
+test('answers CORS preflight requests before basic authentication', async () => {
+  const env = baseEnv({ APP_USERNAME: 'admin', APP_PASSWORD: 'secret', CORS_ORIGIN: 'https://x.example' });
+  const response = await call('/api/screenshot', env, { method: 'OPTIONS', headers: { Origin: 'https://x.example', 'Access-Control-Request-Method': 'POST' } });
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('access-control-allow-origin'), 'https://x.example');
+  const other = await call('/api/screenshot', env, { method: 'OPTIONS', headers: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST' } });
+  assert.equal(other.headers.get('access-control-allow-origin'), null);
+});

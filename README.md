@@ -196,7 +196,7 @@ Non-secret variables live in `wrangler.jsonc` under `vars`; secrets are set with
 | :--- | :--- | :--- |
 | `CLIENT_ID_SECRET` | **required secret** | Signs anonymous browser identities; requests fail with `500 MISCONFIGURED` when missing |
 | `APP_USERNAME` / `APP_PASSWORD` | empty | Optional HTTP Basic authentication; activates when both are set |
-| `CORS_ORIGIN` | empty | Comma-separated allowed cross-origin callers for `/api`; empty disables CORS |
+| `CORS_ORIGIN` | empty | Comma-separated allowed cross-origin callers; empty disables CORS. Preflight requests are answered before Basic authentication |
 | `HISTORY_LIMIT` | `30` | Captures kept per anonymous owner; older images are deleted |
 | `MAX_OUTPUT_PIXELS` | `50000000` | Maximum final rendered pixel count |
 | `MAX_PAGE_HEIGHT` | `30000` | Maximum document height in CSS pixels |

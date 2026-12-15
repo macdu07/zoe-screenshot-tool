@@ -114,3 +114,19 @@ test('reports readiness from storage bindings without authentication', async () 
   assert.equal(broken.status, 503);
   assert.deepEqual(await broken.json(), { status: 'not_ready', error: 'Storage is unavailable' });
 });
+
+test('clears and evicts history with a bounded number of D1 statements', async () => {
+  const owner = await visitor();
+  for (let index = 0; index < 5; index++) await seed(owner.ownerId);
+  const statements = [];
+  const db = new Proxy(platform.env.DB, {
+    get(target, property) {
+      if (property === 'prepare') return (sql) => { statements.push(sql); return target.prepare(sql); };
+      return typeof target[property] === 'function' ? target[property].bind(target) : target[property];
+    }
+  });
+  const response = await call('/api/history', { method: 'DELETE', headers: { Cookie: owner.cookie } }, { ...platform.env, DB: db });
+  assert.deepEqual(await response.json(), { success: true, deleted: 5 });
+  assert.ok(statements.length <= 2, `${statements.length} statements: ${statements.join(' | ')}`);
+  assert.equal((await platform.env.SCREENSHOTS.list()).objects.length, 0);
+});

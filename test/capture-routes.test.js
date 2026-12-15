@@ -178,3 +178,9 @@ test('blocks page subresources that target private networks', async () => {
     'abort file:///etc/passwd blockedbyclient'
   ]);
 });
+
+test('discards the browser session when its context cannot be closed', async () => {
+  const { post, provider } = setup({ contextCloseError: new Error('target closed') });
+  await post({ url: PUBLIC_TARGET });
+  assert.equal(provider.state.discarded, 1);
+});

@@ -151,7 +151,12 @@ export async function captureScreenshot(rawOptions, { browserProvider, library, 
     if (persist) await library.save({ ...data, ownerId }, bytes);
     return { data, bytes };
   } finally {
-    await context?.close().catch(() => {});
-    await browserProvider.release(browser);
+    let discard = false;
+    try { await context?.close(); }
+    catch (error) {
+      console.warn('Could not close browser context; discarding the session:', error.message);
+      discard = true;
+    }
+    await browserProvider.release(browser, { discard });
   }
 }

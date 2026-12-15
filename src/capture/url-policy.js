@@ -60,12 +60,15 @@ export function isPrivateAddress(address) {
   if (groups.every((group) => group === 0) || (prefixIs([0, 0, 0, 0, 0, 0, 0]) && groups[7] === 1)) return true;
   if ((first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80 || (first & 0xff00) === 0xff00) return true;
   if (first === 0x2001 && groups[1] === 0x0db8) return true;
-  if (prefixIs([0, 0, 0, 0, 0, 0xffff]) || prefixIs([0, 0, 0, 0, 0, 0]) || prefixIs([0x64, 0xff9b, 0, 0, 0, 0])) return isPrivateIPv4(embeddedV4);
+  if (first === 0x64 && groups[1] === 0xff9b && groups[2] === 1) return true; // 64:ff9b:1::/48 local-use NAT64
+  if (first === 0x2002) return isPrivateIPv4(((groups[1] << 16) | groups[2]) >>> 0); // 6to4
+  const mapped = prefixIs([0, 0, 0, 0, 0, 0xffff]) || prefixIs([0, 0, 0, 0, 0xffff, 0]) || prefixIs([0, 0, 0, 0, 0, 0]);
+  if (mapped || prefixIs([0x64, 0xff9b, 0, 0, 0, 0])) return isPrivateIPv4(embeddedV4);
   return false;
 }
 
 function bareHostname(hostname) {
-  return hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  return hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
 }
 
 function isIpLiteral(hostname) {

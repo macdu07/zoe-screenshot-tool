@@ -85,3 +85,15 @@ test('filters page subresources syntactically', () => {
   }
   assert.equal(isAllowedSubresource('http://127.0.0.1/', { allowPrivate: true }), true);
 });
+
+test('treats IPv6 transition forms that embed private IPv4 as private', () => {
+  for (const address of ['2002:7f00:1::', '2002:a00:1::1', '::ffff:0:127.0.0.1', '64:ff9b:1::7f00:1']) assert.equal(isPrivateAddress(address), true, address);
+  assert.equal(isPrivateAddress('2002:808:808::1'), false);
+});
+
+test('ignores trailing dots when matching blocked hostnames', async () => {
+  for (const url of ['http://localhost./', 'http://foo.localhost./', 'http://metadata.google.internal./']) {
+    assert.equal(isAllowedSubresource(url), false, url);
+    await assert.rejects(assertSafeTarget(url, { fetchImpl: async () => { throw new Error('DNS must not be used'); } }), { code: 'FORBIDDEN_TARGET' }, url);
+  }
+});

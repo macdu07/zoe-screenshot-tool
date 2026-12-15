@@ -50,7 +50,9 @@ export class CaptureLibrary {
 
   async clear(ownerId) {
     const { results } = await this.db.prepare('SELECT id, filename FROM captures WHERE owner_id = ?').bind(ownerId).all();
-    if (results.length) await this.#remove(results);
+    if (!results.length) return { deleted: 0 };
+    await this.db.prepare('DELETE FROM captures WHERE owner_id = ?').bind(ownerId).run();
+    await this.#deleteImages(results);
     return { deleted: results.length };
   }
 
@@ -66,7 +68,15 @@ export class CaptureLibrary {
   }
 
   async #remove(rows) {
-    await this.db.batch(rows.map((row) => this.db.prepare('DELETE FROM captures WHERE id = ?').bind(row.id)));
+    // D1 allows at most 100 bound parameters per statement.
+    for (let start = 0; start < rows.length; start += 100) {
+      const ids = rows.slice(start, start + 100).map((row) => row.id);
+      await this.db.prepare(`DELETE FROM captures WHERE id IN (${ids.map(() => '?').join(', ')})`).bind(...ids).run();
+    }
+    await this.#deleteImages(rows);
+  }
+
+  async #deleteImages(rows) {
     await this.bucket.delete(rows.map((row) => objectKey(row.filename)));
   }
 }

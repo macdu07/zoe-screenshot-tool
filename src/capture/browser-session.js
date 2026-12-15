@@ -3,7 +3,7 @@ import puppeteerWorkers from '@cloudflare/puppeteer';
 /**
  * Opens Browser Run browsers, reusing idle sessions first. Reuse matters on the Workers Free plan,
  * which allows one new browser every 20 seconds. Releasing disconnects so the session stays warm
- * for `keepAliveMs` instead of closing.
+ * for `keepAliveMs`; `discard` closes it instead, for sessions left in an unknown state.
  */
 export function cloudflareBrowserProvider({ binding, keepAliveMs, puppeteer = puppeteerWorkers }) {
   return {
@@ -17,8 +17,9 @@ export function cloudflareBrowserProvider({ binding, keepAliveMs, puppeteer = pu
       }
       return puppeteer.launch(binding, { keep_alive: keepAliveMs });
     },
-    async release(browser) {
-      await browser.disconnect().catch(() => {});
+    async release(browser, { discard = false } = {}) {
+      if (discard) await browser.close().catch(() => {});
+      else await browser.disconnect().catch(() => {});
     }
   };
 }

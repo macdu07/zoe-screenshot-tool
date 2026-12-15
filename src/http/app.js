@@ -29,6 +29,12 @@ export function createApp({ registerApi = () => {}, registerOperational = () => 
     c.res.headers.set('Referrer-Policy', 'no-referrer');
   });
 
+  app.use('*', async (c, next) => {
+    const { corsOrigin } = c.get('config');
+    if (!corsOrigin) return next();
+    return cors(corsOptions(corsOrigin))(c, next);
+  });
+
   app.get('/health', (c) => c.json({ status: 'ok', timestamp: new Date().toISOString() }));
   registerOperational(app);
 
@@ -51,11 +57,6 @@ export function createApp({ registerApi = () => {}, registerOperational = () => 
   registerProtected(app);
 
   const api = new Hono();
-  api.use('*', async (c, next) => {
-    const { corsOrigin } = c.get('config');
-    if (!corsOrigin) return next();
-    return cors(corsOptions(corsOrigin))(c, next);
-  });
   registerApi(api);
   app.route('/api', api);
 

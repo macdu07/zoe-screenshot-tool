@@ -28,7 +28,7 @@ export function fakeBrowserProvider(scenario = {}) {
   };
   const browser = {
     async createBrowserContext() {
-      return { newPage: async () => page, close: async () => { state.contextsClosed += 1; } };
+      return { newPage: async () => page, close: async () => { if (scenario.contextCloseError) throw scenario.contextCloseError; state.contextsClosed += 1; } };
     }
   };
   return {
@@ -38,7 +38,7 @@ export function fakeBrowserProvider(scenario = {}) {
       state.opened += 1;
       return browser;
     },
-    async release() { state.released += 1; }
+    async release(browser, { discard = false } = {}) { state.released += 1; if (discard) state.discarded = (state.discarded ?? 0) + 1; }
   };
 }
 

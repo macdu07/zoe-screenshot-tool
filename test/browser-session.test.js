@@ -4,7 +4,7 @@ import { cloudflareBrowserProvider } from '../src/capture/browser-session.js';
 
 function fakePuppeteer({ sessions = [], failingConnections = [] } = {}) {
   const calls = [];
-  const browser = (label) => ({ label, async disconnect() { calls.push(`disconnect ${label}`); } });
+  const browser = (label) => ({ label, async disconnect() { calls.push(`disconnect ${label}`); }, async close() { calls.push(`close ${label}`); } });
   return {
     calls,
     api: {
@@ -41,4 +41,11 @@ test('launches a browser when listing sessions fails', async () => {
   const provider = cloudflareBrowserProvider({ binding: 'BROWSER', keepAliveMs: 60_000, puppeteer: api });
   assert.equal((await provider.open()).label, 'new');
   assert.deepEqual(calls, ['launch 60000']);
+});
+
+test('closes instead of keeping a session that must be discarded', async () => {
+  const { api, calls } = fakePuppeteer();
+  const provider = cloudflareBrowserProvider({ binding: 'BROWSER', keepAliveMs: 60_000, puppeteer: api });
+  await provider.release(await provider.open(), { discard: true });
+  assert.deepEqual(calls, ['sessions BROWSER', 'launch 60000', 'close new']);
 });
