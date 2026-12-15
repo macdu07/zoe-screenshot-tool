@@ -49,3 +49,38 @@ test('closes instead of keeping a session that must be discarded', async () => {
   await provider.release(await provider.open(), { discard: true });
   assert.deepEqual(calls, ['sessions BROWSER', 'launch 60000', 'close new']);
 });
+
+test('retries reuse after a capacity error while a released session is still marked connected', async () => {
+  const calls = [];
+  const listings = [[{ sessionId: 'warm', connectionId: 'stale' }], [{ sessionId: 'warm' }]];
+  const api = {
+    async sessions() { calls.push('sessions'); return listings.shift() ?? []; },
+    async connect(binding, sessionId) { calls.push(`connect ${sessionId}`); return { label: sessionId }; },
+    async launch() { calls.push('launch'); throw new Error('Unable to create new browser: code: 429: message: Rate limit exceeded'); }
+  };
+  const waits = [];
+  const provider = cloudflareBrowserProvider({ binding: 'BROWSER', keepAliveMs: 60_000, puppeteer: api, retryDelayMs: 1500, sleep: async (ms) => { waits.push(ms); } });
+  assert.equal((await provider.open()).label, 'warm');
+  assert.deepEqual(calls, ['sessions', 'launch', 'sessions', 'connect warm']);
+  assert.deepEqual(waits, [1500]);
+});
+
+test('gives up with the capacity error after the retry budget', async () => {
+  let launches = 0;
+  const api = {
+    async sessions() { return []; },
+    async connect() { throw new Error('unused'); },
+    async launch() { launches += 1; throw new Error('Unable to create new browser: code: 429'); }
+  };
+  const provider = cloudflareBrowserProvider({ binding: 'BROWSER', keepAliveMs: 60_000, puppeteer: api, sleep: async () => {} });
+  await assert.rejects(provider.open(), /429/);
+  assert.equal(launches, 3);
+});
+
+test('does not retry launch errors unrelated to capacity', async () => {
+  let launches = 0;
+  const api = { async sessions() { return []; }, async connect() {}, async launch() { launches += 1; throw new Error('binding misconfigured'); } };
+  const provider = cloudflareBrowserProvider({ binding: 'BROWSER', keepAliveMs: 60_000, puppeteer: api, sleep: async () => {} });
+  await assert.rejects(provider.open(), /binding misconfigured/);
+  assert.equal(launches, 1);
+});

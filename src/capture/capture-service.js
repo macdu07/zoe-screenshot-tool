@@ -1,4 +1,5 @@
 import { QueueFullError, ResourceLimitError, UpstreamError } from '../errors.js';
+import { isCapacityError } from './browser-session.js';
 import { BANNER_KILLER_CSS, preparePageForCapture } from './page-preparation.js';
 import { assertSafeTarget, isAllowedSubresource } from './url-policy.js';
 
@@ -38,13 +39,10 @@ export function normalizeCaptureOptions(options = {}) {
   };
 }
 
-function isCapacityError(error) {
-  return /\b429\b|too many|limit exceeded/i.test(error?.message || '');
-}
-
 async function openBrowser(browserProvider) {
   try { return await browserProvider.open(); }
   catch (error) {
+    console.warn('Could not open a Browser Run session:', error.message);
     if (isCapacityError(error)) throw new QueueFullError();
     throw new UpstreamError('Could not start a browser session', { cause: error });
   }
