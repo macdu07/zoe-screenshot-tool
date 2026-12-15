@@ -20,7 +20,7 @@ async function launch() {
 }
 
 export async function getBrowser() {
-  if (browserInstance?.isConnected()) return browserInstance;
+  if (browserInstance?.connected) return browserInstance;
   if (!launchPromise) {
     launchPromise = launch().then((browser) => {
       browserInstance = browser;
@@ -37,4 +37,4 @@ export async function closeBrowser() {
   if (browser) await browser.close().catch(() => {});
 }
 
-export function browserStatus() { return { connected: Boolean(browserInstance?.isConnected()), launching: Boolean(launchPromise) }; }
+export function browserStatus() { return { connected: Boolean(browserInstance?.connected), launching: Boolean(launchPromise) }; }

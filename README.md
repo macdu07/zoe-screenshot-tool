@@ -31,6 +31,8 @@ A high-performance, pixel-perfect website screenshot tool and API. Built with **
 ## Quick Start
 
 ### 1. Install Dependencies
+Requires Node.js 22.12 or later (Puppeteer 26). The Docker image uses Node.js 24 LTS.
+
 ```bash
 npm install
 ```

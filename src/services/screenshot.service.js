@@ -317,7 +317,7 @@ async function performCapture(options = {}) {
     // Set realistic User Agent
     const desktopUA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
     const mobileUA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1';
-    await page.setUserAgent(isMobile ? mobileUA : desktopUA);
+    await page.setUserAgent({ userAgent: isMobile ? mobileUA : desktopUA });
 
     // Set viewport with Retina scale factor
     await page.setViewport({

@@ -1,5 +1,5 @@
-# Base image with Node.js 20 LTS (Slim)
-FROM node:20-slim
+# Base image with Node.js 24 LTS (Slim); Puppeteer 26 requires Node >= 22.12
+FROM node:24-slim
 
 # Install latest Chromium and required Linux dependencies for headless Puppeteer
 RUN apt-get update \
@@ -49,7 +49,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Environment variables for Puppeteer in Docker
-ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
+ENV PUPPETEER_SKIP_DOWNLOAD=true \
     PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium \
     NODE_ENV=production \
     PORT=3000

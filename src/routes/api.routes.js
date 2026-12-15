@@ -49,7 +49,7 @@ router.post('/screenshot', captureRateLimit, async (req, res) => {
       waitAnimations = true,
       colorScheme = 'no-preference',
       isMobile = false
-    } = req.body;
+    } = req.body ?? {};
 
     if (!url) {
       return res.status(400).json({ success: false, error: 'Website URL is required' });

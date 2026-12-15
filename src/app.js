@@ -72,7 +72,7 @@ export function createApp() {
   app.use('/storage/screenshots', express.static(path.join(rootDir, 'storage/screenshots'), { fallthrough: false }));
   if (config.exposeTestStatic) app.use('/test-static', express.static(path.join(rootDir, 'test')));
   app.use('/api', apiRouter);
-  app.get('*', (req, res) => res.sendFile(path.join(rootDir, 'public', 'index.html')));
+  app.get('/{*splat}', (req, res) => res.sendFile(path.join(rootDir, 'public', 'index.html')));
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
     console.error(error);
